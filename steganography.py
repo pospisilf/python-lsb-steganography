@@ -136,7 +136,7 @@ def decrypt(input_image, output_file, lsb_count):
     for i in range(lsb_count):
         bits[i::lsb_count] = (lsb_vals >> (lsb_count - 1 - i)) & 1
 
-    binary_data = ''.join(bits.astype(str))
+    binary_data = (bits + ord('0')).tobytes().decode('ascii')
 
     length_prefix = binary_data[:32]
     data_length = struct.unpack('>I', from_binary(length_prefix))[0] # > means Big Endian, I means unsigned integer (4 bytes)
