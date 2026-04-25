@@ -128,16 +128,17 @@ def decrypt(input_image, output_file, lsb_count):
     print(f"Decrypting '{input_image}' using {lsb_count} bits in LSB algorithm. Output file: '{output_file}'.")
 
     image = Image.open(input_image)
-    pixels = list(image.getdata())
-    
-    binary_data = ""
+    arr = np.array(image, dtype=np.uint8)
+    channels = arr[:, :, :3].reshape(-1)
 
-    # iterate through pixels and get encrypted bits
-    for pixel in pixels:
-        for channel in pixel[:3]:  # RGB channels
-            binary_data += format(channel, "08b")[-lsb_count:]
+    lsb_vals = channels & ((1 << lsb_count) - 1)
+    bits = np.zeros(len(lsb_vals) * lsb_count, dtype=np.uint8)
+    for i in range(lsb_count):
+        bits[i::lsb_count] = (lsb_vals >> (lsb_count - 1 - i)) & 1
 
-    length_prefix = binary_data[:32] # 4 bytes prefix
+    binary_data = ''.join(bits.astype(str))
+
+    length_prefix = binary_data[:32]
     data_length = struct.unpack('>I', from_binary(length_prefix))[0] # > means Big Endian, I means unsigned integer (4 bytes)
 
     extracted_data = binary_data[32:32 + data_length]
