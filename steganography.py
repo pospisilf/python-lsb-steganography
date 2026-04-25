@@ -111,7 +111,7 @@ def encrypt(input_file, input_image, output_image, lsb_count):
     bits = np.frombuffer(binary_data.encode(), dtype=np.uint8) - ord('0')
     n = len(binary_data) // lsb_count
     powers = 2 ** np.arange(lsb_count - 1, -1, -1, dtype=np.uint8)
-    bit_values = bits.reshape(-1, lsb_count) @ powers
+    bit_values = bits[:n * lsb_count].reshape(-1, lsb_count) @ powers
 
     channels[:n] = (channels[:n] & lsb_mask) | bit_values
     arr[:, :, :3] = channels.reshape(arr.shape[0], arr.shape[1], 3)
