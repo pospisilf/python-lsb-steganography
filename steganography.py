@@ -1,6 +1,7 @@
 import argparse
 from PIL import Image
 import struct
+import numpy as np
 
 def main():
     # parsing input arguments
@@ -97,40 +98,24 @@ def encrypt(input_file, input_image, output_image, lsb_count):
     binary_data = length_prefix + binary_data
 
     image = Image.open(input_image)
-    pixels = list(image.getdata())
-    available_bits = len(pixels) * 3 * lsb_count
+    arr = np.array(image, dtype=np.uint8)
+    available_bits = arr.shape[0] * arr.shape[1] * 3 * lsb_count
     required_bits = len(binary_data)
 
     if required_bits > available_bits:
         raise ValueError(f"Input file is too big and won't fit into image. {required_bits} bits required but only {available_bits} available.")
-    
-    binary_index = 0 # keep position
-    lsb_mask = 0xFF ^ (2**lsb_count - 1)  # mask to clear the LSBs
 
-    # iterate through pixels and hide data inside them
-    new_pixels = []
-    for pixel in pixels: 
-        if binary_index >= len(binary_data): # no more data to hide, add unchanged pixel
-            new_pixels.append(pixel)
-            continue
-        
-        new_pixel = []
-        for channel in pixel[:3]:
-            if binary_index < len(binary_data):
-                bits_to_embed = binary_data[binary_index:binary_index + lsb_count]
-                new_value = (channel & lsb_mask) | int(bits_to_embed, 2)
-                new_pixel.append(new_value)
-                binary_index += lsb_count
-            else:
-                new_pixel.append(channel) # no more data to hide, add unchanged channel
+    lsb_mask = 0xFF ^ (2**lsb_count - 1)
 
-        new_pixel += pixel[3:]  # add remaining channel if used (for example Alpha in RGBA)
-        new_pixels.append(tuple(new_pixel))
+    channels = arr[:, :, :3].reshape(-1).copy()
+    bits = np.frombuffer(binary_data.encode(), dtype=np.uint8) - ord('0')
+    n = len(binary_data) // lsb_count
+    powers = 2 ** np.arange(lsb_count - 1, -1, -1, dtype=np.uint8)
+    bit_values = bits.reshape(-1, lsb_count) @ powers
 
-    # create a new image with the modified pixels
-    new_image = Image.new(image.mode, image.size)
-    new_image.putdata(new_pixels)
-    new_image.save(output_image)
+    channels[:n] = (channels[:n] & lsb_mask) | bit_values
+    arr[:, :, :3] = channels.reshape(arr.shape[0], arr.shape[1], 3)
+    Image.fromarray(arr).save(output_image)
 
     print(f"Data successfully hidden in {output_image}.")
 
